@@ -61,8 +61,8 @@ Add to your Cursor MCP config (e.g. `~/.cursor/mcp.json` or project `.cursor/mcp
 {
   "mcpServers": {
     "mi-ai": {
-      "command": "/absolute/path/to/obsidan-md-plugin/venv/bin/python",
-      "args": ["/absolute/path/to/obsidan-md-plugin/mcp_server.py"],
+      "command": "/absolute/path/to/Mi-Ai/venv/bin/python",
+      "args": ["/absolute/path/to/Mi-Ai/mcp_server.py"],
       "env": {
         "MI_AI_MODEL": "llama3.1",
         "MI_AI_VAULT_PATH": "/absolute/path/to/your/vault",
