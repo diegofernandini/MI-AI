@@ -26,9 +26,18 @@ app = FastAPI(title="MI-AI Brain Server")
 # Configuración de CORS para Obsidian
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["app://obsidian.md", "http://localhost:8000"],
+    allow_origins=[
+        "app://obsidian.md",
+        "http://localhost:8000",
+        "http://localhost",
+        "http://127.0.0.1",
+        "http://127.0.0.1:8000",
+        "capacitor://localhost",
+        "ionic://localhost",
+    ],
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
 )
 
@@ -753,4 +762,5 @@ async def blueprint_organize(request: ChatRequest, fastapi_request: Request):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    port = int(os.environ.get('MIAI_PORT', '8000'))
+    uvicorn.run(app, host='0.0.0.0', port=port)

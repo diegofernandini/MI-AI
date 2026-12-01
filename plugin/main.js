@@ -1556,10 +1556,10 @@ var require_react_dom_client_development = __commonJS({
           fiber = fiber.next, id--;
         return fiber;
       }
-      function copyWithSetImpl(obj, path, index, value) {
-        if (index >= path.length) return value;
-        var key = path[index], updated = isArrayImpl(obj) ? obj.slice() : assign({}, obj);
-        updated[key] = copyWithSetImpl(obj[key], path, index + 1, value);
+      function copyWithSetImpl(obj, path2, index, value) {
+        if (index >= path2.length) return value;
+        var key = path2[index], updated = isArrayImpl(obj) ? obj.slice() : assign({}, obj);
+        updated[key] = copyWithSetImpl(obj[key], path2, index + 1, value);
         return updated;
       }
       function copyWithRename(obj, oldPath, newPath) {
@@ -1586,11 +1586,11 @@ var require_react_dom_client_development = __commonJS({
         );
         return updated;
       }
-      function copyWithDeleteImpl(obj, path, index) {
-        var key = path[index], updated = isArrayImpl(obj) ? obj.slice() : assign({}, obj);
-        if (index + 1 === path.length)
+      function copyWithDeleteImpl(obj, path2, index) {
+        var key = path2[index], updated = isArrayImpl(obj) ? obj.slice() : assign({}, obj);
+        if (index + 1 === path2.length)
           return isArrayImpl(updated) ? updated.splice(key, 1) : delete updated[key], updated;
-        updated[key] = copyWithDeleteImpl(obj[key], path, index + 1);
+        updated[key] = copyWithDeleteImpl(obj[key], path2, index + 1);
         return updated;
       }
       function shouldSuspendImpl() {
@@ -21225,29 +21225,29 @@ var require_react_dom_client_development = __commonJS({
       }, badgeFormat = "%c%s%c", badgeStyle = "background: #e6e6e6;background: light-dark(rgba(0,0,0,0.1), rgba(255,255,255,0.25));color: #000000;color: light-dark(#000000, #ffffff);border-radius: 2px", resetStyle = "", pad = " ", bind = Function.prototype.bind;
       var didWarnAboutNestedUpdates = false;
       var overrideHookState = null, overrideHookStateDeletePath = null, overrideHookStateRenamePath = null, overrideProps = null, overridePropsDeletePath = null, overridePropsRenamePath = null, scheduleUpdate = null, scheduleRetry = null, setErrorHandler = null, setSuspenseHandler = null;
-      overrideHookState = function(fiber, id, path, value) {
+      overrideHookState = function(fiber, id, path2, value) {
         id = findHook(fiber, id);
-        null !== id && (path = copyWithSetImpl(id.memoizedState, path, 0, value), id.memoizedState = path, id.baseState = path, fiber.memoizedProps = assign({}, fiber.memoizedProps), path = enqueueConcurrentRenderForLane(fiber, 2), null !== path && scheduleUpdateOnFiber(path, fiber, 2));
+        null !== id && (path2 = copyWithSetImpl(id.memoizedState, path2, 0, value), id.memoizedState = path2, id.baseState = path2, fiber.memoizedProps = assign({}, fiber.memoizedProps), path2 = enqueueConcurrentRenderForLane(fiber, 2), null !== path2 && scheduleUpdateOnFiber(path2, fiber, 2));
       };
-      overrideHookStateDeletePath = function(fiber, id, path) {
+      overrideHookStateDeletePath = function(fiber, id, path2) {
         id = findHook(fiber, id);
-        null !== id && (path = copyWithDeleteImpl(id.memoizedState, path, 0), id.memoizedState = path, id.baseState = path, fiber.memoizedProps = assign({}, fiber.memoizedProps), path = enqueueConcurrentRenderForLane(fiber, 2), null !== path && scheduleUpdateOnFiber(path, fiber, 2));
+        null !== id && (path2 = copyWithDeleteImpl(id.memoizedState, path2, 0), id.memoizedState = path2, id.baseState = path2, fiber.memoizedProps = assign({}, fiber.memoizedProps), path2 = enqueueConcurrentRenderForLane(fiber, 2), null !== path2 && scheduleUpdateOnFiber(path2, fiber, 2));
       };
       overrideHookStateRenamePath = function(fiber, id, oldPath, newPath) {
         id = findHook(fiber, id);
         null !== id && (oldPath = copyWithRename(id.memoizedState, oldPath, newPath), id.memoizedState = oldPath, id.baseState = oldPath, fiber.memoizedProps = assign({}, fiber.memoizedProps), oldPath = enqueueConcurrentRenderForLane(fiber, 2), null !== oldPath && scheduleUpdateOnFiber(oldPath, fiber, 2));
       };
-      overrideProps = function(fiber, path, value) {
-        fiber.pendingProps = copyWithSetImpl(fiber.memoizedProps, path, 0, value);
+      overrideProps = function(fiber, path2, value) {
+        fiber.pendingProps = copyWithSetImpl(fiber.memoizedProps, path2, 0, value);
         fiber.alternate && (fiber.alternate.pendingProps = fiber.pendingProps);
-        path = enqueueConcurrentRenderForLane(fiber, 2);
-        null !== path && scheduleUpdateOnFiber(path, fiber, 2);
+        path2 = enqueueConcurrentRenderForLane(fiber, 2);
+        null !== path2 && scheduleUpdateOnFiber(path2, fiber, 2);
       };
-      overridePropsDeletePath = function(fiber, path) {
-        fiber.pendingProps = copyWithDeleteImpl(fiber.memoizedProps, path, 0);
+      overridePropsDeletePath = function(fiber, path2) {
+        fiber.pendingProps = copyWithDeleteImpl(fiber.memoizedProps, path2, 0);
         fiber.alternate && (fiber.alternate.pendingProps = fiber.pendingProps);
-        path = enqueueConcurrentRenderForLane(fiber, 2);
-        null !== path && scheduleUpdateOnFiber(path, fiber, 2);
+        path2 = enqueueConcurrentRenderForLane(fiber, 2);
+        null !== path2 && scheduleUpdateOnFiber(path2, fiber, 2);
       };
       overridePropsRenamePath = function(fiber, oldPath, newPath) {
         fiber.pendingProps = copyWithRename(
@@ -21735,6 +21735,8 @@ __export(main_exports, {
 module.exports = __toCommonJS(main_exports);
 var import_obsidian2 = require("obsidian");
 var child_process = __toESM(require("child_process"));
+var net = __toESM(require("net"));
+var path = __toESM(require("path"));
 
 // src/ChatView.tsx
 var import_obsidian = require("obsidian");
@@ -21851,7 +21853,8 @@ var ChatComponent = ({ app, settings }) => {
         noteContent = await app.vault.read(activeFile);
       }
       const vaultPath = app.vault.adapter instanceof import_obsidian.FileSystemAdapter ? app.vault.adapter.getBasePath() : "";
-      let endpoint = `http://127.0.0.1:${settings.serverPort}/chat`;
+      const portToUse = settings.serverPort || "8000";
+      let endpoint = `http://127.0.0.1:${portToUse}/chat`;
       let body = {
         message: originalInput,
         vault_path: vaultPath,
@@ -21860,20 +21863,20 @@ var ChatComponent = ({ app, settings }) => {
         mode: currentMode
       };
       if (originalInput.startsWith("/roadmap ")) {
-        endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/roadmap`;
+        endpoint = `http://127.0.0.1:${portToUse}/blueprint/roadmap`;
         body.message = originalInput.replace("/roadmap ", "").replace(/[\[\]]/g, "");
       } else if (originalInput.startsWith("/synergy ")) {
-        endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/synergy`;
+        endpoint = `http://127.0.0.1:${portToUse}/blueprint/synergy`;
         const cleanInput = originalInput.replace("/synergy ", "").replace(/[\[\]]/g, "");
         const topics = cleanInput.split(",").map((s) => s.trim());
         body = { topics, vault_path: vaultPath };
       } else if (originalInput.startsWith("/explore ")) {
-        endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/explore`;
+        endpoint = `http://127.0.0.1:${portToUse}/blueprint/explore`;
         const cleanInput = originalInput.replace("/explore ", "").replace(/[\[\]]/g, "");
         const topics = cleanInput.split(",").map((s) => s.trim());
         body = { topics, vault_path: vaultPath };
       } else if (originalInput.startsWith("/ask ")) {
-        endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/ask`;
+        endpoint = `http://127.0.0.1:${portToUse}/blueprint/ask`;
         let cleanInput = originalInput.replace("/ask ", "").trim();
         let targetPath = null;
         const match = cleanInput.match(/^\[(.*?)\]\s*(.*)/);
@@ -21887,7 +21890,7 @@ var ChatComponent = ({ app, settings }) => {
           target_path: targetPath
         };
       } else if (originalInput === "/organize") {
-        endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/organize`;
+        endpoint = `http://127.0.0.1:${portToUse}/blueprint/organize`;
         body = { vault_path: vaultPath };
       }
       const response = await fetch(endpoint, {
@@ -22570,8 +22573,6 @@ var ChatComponent = ({ app, settings }) => {
 
 // src/main.ts
 var DEFAULT_SETTINGS = {
-  pythonPath: "/Users/diegofernandiini/obsidan-md-plugin/venv/bin/python3",
-  serverPort: "8000",
   modelName: "llama3.1",
   sharepointSite: "",
   sharepointClientId: "",
@@ -22582,18 +22583,19 @@ var MIAIBrainPlugin = class extends import_obsidian2.Plugin {
   constructor() {
     super(...arguments);
     this.serverProcess = null;
+    this.serverPort = null;
   }
   async onload() {
     await this.loadSettings();
     this.registerView(
       VIEW_TYPE_CHAT,
-      (leaf) => new ChatView(leaf, this.settings)
+      (leaf) => new ChatView(leaf, { ...this.settings, serverPort: this.serverPort })
     );
     this.addRibbonIcon("brain", "MI-AI Chat", () => {
       this.activateView();
     });
     this.addSettingTab(new MIAISettingTab(this.app, this));
-    this.startServer();
+    await this.startServer();
   }
   onunload() {
     this.stopServer();
@@ -22604,14 +22606,66 @@ var MIAIBrainPlugin = class extends import_obsidian2.Plugin {
   async saveSettings() {
     await this.saveData(this.settings);
   }
-  startServer() {
+  findAvailablePort(startPort = 8e3, maxPort = 8100) {
+    return new Promise((resolve, reject) => {
+      const tryPort = (port) => {
+        if (port > maxPort) {
+          reject(new Error("No available port found"));
+          return;
+        }
+        const server = net.createServer();
+        server.unref();
+        server.on("error", () => {
+          tryPort(port + 1);
+        });
+        server.listen(port, "127.0.0.1", () => {
+          server.close(() => resolve(port));
+        });
+      };
+      tryPort(startPort);
+    });
+  }
+  detectPythonExecutable() {
+    const candidates = [];
+    const minMajor = 3;
+    const minMinor = 8;
+    if (process.platform === "win32") {
+      candidates.push("python.exe", "py.exe");
+    } else {
+      candidates.push("python3", "python");
+    }
+    for (const candidate of candidates) {
+      try {
+        const versionOutput = child_process.execSync(`${candidate} --version`, { encoding: "utf-8" }).trim();
+        const match = versionOutput.match(/Python\s+(\d+)\.(\d+)\.(\d+)/i);
+        if (!match) {
+          continue;
+        }
+        const major = Number(match[1]);
+        const minor = Number(match[2]);
+        if (major > minMajor || major === minMajor && minor >= minMinor) {
+          console.log(`MI-AI: Usando Python detectado: ${candidate} (${versionOutput})`);
+          return candidate;
+        }
+      } catch (error) {
+        continue;
+      }
+    }
+    console.warn("MI-AI: No se encontr\xF3 un Python 3.8+ v\xE1lido en PATH; usando python por defecto.");
+    return "python";
+  }
+  async startServer() {
     var _a, _b;
     if (this.serverProcess) return;
     console.log("MI-AI: Iniciando servidor...");
-    const serverScript = "/Users/diegofernandiini/obsidan-md-plugin/server.py";
-    this.serverProcess = child_process.spawn(this.settings.pythonPath, [serverScript], {
-      cwd: "/Users/diegofernandiini/obsidan-md-plugin",
-      env: { ...process.env, PATH: "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" }
+    const pluginDir = path.dirname(this.app.vault.configDir);
+    const serverScript = path.join(pluginDir, "server.py");
+    const pythonExecutable = this.detectPythonExecutable();
+    let port = await this.findAvailablePort(8e3, 8100);
+    this.serverPort = port;
+    this.serverProcess = child_process.spawn(pythonExecutable, [serverScript], {
+      cwd: pluginDir,
+      env: { ...process.env, MIAI_PORT: String(port) }
     });
     (_a = this.serverProcess.stdout) == null ? void 0 : _a.on("data", (data) => {
       console.log(`MI-AI Server: ${data}`);
@@ -22623,6 +22677,15 @@ var MIAIBrainPlugin = class extends import_obsidian2.Plugin {
       console.log(`MI-AI Server cerrado con c\xF3digo ${code}`);
       this.serverProcess = null;
     });
+    this.updateViewSettings();
+  }
+  updateViewSettings() {
+    const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_CHAT);
+    for (const leaf of leaves) {
+      if (leaf.view instanceof ChatView) {
+        leaf.view.settings = { ...this.settings, serverPort: this.serverPort };
+      }
+    }
   }
   stopServer() {
     if (this.serverProcess) {
@@ -22655,14 +22718,12 @@ var MIAISettingTab = class extends import_obsidian2.PluginSettingTab {
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    new import_obsidian2.Setting(containerEl).setName("Ruta de Python (Venv)").setDesc("Ruta al ejecutable de python en tu entorno virtual.").addText((text) => text.setPlaceholder("/ruta/a/tu/venv/bin/python3").setValue(this.plugin.settings.pythonPath).onChange(async (value) => {
-      this.plugin.settings.pythonPath = value;
-      await this.plugin.saveSettings();
-    }));
-    new import_obsidian2.Setting(containerEl).setName("Puerto del Servidor").setDesc("Puerto en el que corre FastAPI.").addText((text) => text.setPlaceholder("8000").setValue(this.plugin.settings.serverPort).onChange(async (value) => {
-      this.plugin.settings.serverPort = value;
-      await this.plugin.saveSettings();
-    }));
+    const noteEl = containerEl.createEl("p", {
+      attr: {
+        style: "margin: 0 0 16px 0; color: var(--text-muted); font-size: 0.9em; line-height: 1.45; font-style: italic;"
+      }
+    });
+    noteEl.setText("Requiere Python 3.8 o superior. Se detecta autom\xE1ticamente desde PATH y el puerto se asigna autom\xE1ticamente.");
     new import_obsidian2.Setting(containerEl).setName("Modelo de Ollama").setDesc("Nombre del modelo descargado en Ollama.").addText((text) => text.setPlaceholder("llama3.1").setValue(this.plugin.settings.modelName).onChange(async (value) => {
       this.plugin.settings.modelName = value;
       await this.plugin.saveSettings();

@@ -1,10 +1,10 @@
 import { App, Plugin, PluginSettingTab, Setting, WorkspaceLeaf, ItemView } from 'obsidian';
 import * as child_process from 'child_process';
+import * as net from 'net';
+import * as path from 'path';
 import { ChatView, VIEW_TYPE_CHAT } from './ChatView';
 
 interface MIAISettings {
-	pythonPath: string;
-	serverPort: string;
 	modelName: string;
 	sharepointSite: string;
 	sharepointClientId: string;
@@ -13,8 +13,6 @@ interface MIAISettings {
 }
 
 const DEFAULT_SETTINGS: MIAISettings = {
-	pythonPath: '/Users/diegofernandiini/obsidan-md-plugin/venv/bin/python3',
-	serverPort: '8000',
 	modelName: 'llama3.1',
 	sharepointSite: '',
 	sharepointClientId: '',
@@ -25,13 +23,14 @@ const DEFAULT_SETTINGS: MIAISettings = {
 export default class MIAIBrainPlugin extends Plugin {
 	settings: MIAISettings;
 	serverProcess: child_process.ChildProcess | null = null;
+	serverPort: number | null = null;
 
 	async onload() {
 		await this.loadSettings();
 
 		this.registerView(
 			VIEW_TYPE_CHAT,
-			(leaf) => new ChatView(leaf, this.settings)
+			(leaf) => new ChatView(leaf, { ...this.settings, serverPort: this.serverPort })
 		);
 
 		this.addRibbonIcon('brain', 'MI-AI Chat', () => {
@@ -41,7 +40,7 @@ export default class MIAIBrainPlugin extends Plugin {
 		this.addSettingTab(new MIAISettingTab(this.app, this));
 
 		// Auto-start server
-		this.startServer();
+		await this.startServer();
 	}
 
 	onunload() {
@@ -56,15 +55,78 @@ export default class MIAIBrainPlugin extends Plugin {
 		await this.saveData(this.settings);
 	}
 
-	startServer() {
+	findAvailablePort(startPort: number = 8000, maxPort: number = 8100): Promise<number> {
+		return new Promise((resolve, reject) => {
+			const tryPort = (port: number) => {
+				if (port > maxPort) {
+					reject(new Error('No available port found'));
+					return;
+				}
+
+				const server = net.createServer();
+				server.unref();
+				server.on('error', () => {
+					tryPort(port + 1);
+				});
+
+				server.listen(port, '127.0.0.1', () => {
+					server.close(() => resolve(port));
+				});
+			};
+
+			tryPort(startPort);
+		});
+	}
+
+	detectPythonExecutable(): string {
+		const candidates = [];
+		const minMajor = 3;
+		const minMinor = 8;
+
+		if (process.platform === 'win32') {
+			candidates.push('python.exe', 'py.exe');
+		} else {
+			candidates.push('python3', 'python');
+		}
+
+		for (const candidate of candidates) {
+			try {
+				const versionOutput = child_process.execSync(`${candidate} --version`, { encoding: 'utf-8' }).trim();
+				const match = versionOutput.match(/Python\s+(\d+)\.(\d+)\.(\d+)/i);
+				if (!match) {
+					continue;
+				}
+
+				const major = Number(match[1]);
+				const minor = Number(match[2]);
+
+				if (major > minMajor || (major === minMajor && minor >= minMinor)) {
+					console.log(`MI-AI: Usando Python detectado: ${candidate} (${versionOutput})`);
+					return candidate;
+				}
+			} catch (error) {
+				continue;
+			}
+		}
+
+		console.warn('MI-AI: No se encontró un Python 3.8+ válido en PATH; usando python por defecto.');
+		return 'python';
+	}
+
+	async startServer() {
 		if (this.serverProcess) return;
 
 		console.log('MI-AI: Iniciando servidor...');
-		const serverScript = '/Users/diegofernandiini/obsidan-md-plugin/server.py';
-		
-		this.serverProcess = child_process.spawn(this.settings.pythonPath, [serverScript], {
-			cwd: '/Users/diegofernandiini/obsidan-md-plugin',
-			env: { ...process.env, PATH: '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin' }
+		const pluginDir = path.dirname(this.app.vault.configDir);
+		const serverScript = path.join(pluginDir, 'server.py');
+		const pythonExecutable = this.detectPythonExecutable();
+
+		let port = await this.findAvailablePort(8000, 8100);
+		this.serverPort = port;
+
+		this.serverProcess = child_process.spawn(pythonExecutable, [serverScript], {
+			cwd: pluginDir,
+			env: { ...process.env, MIAI_PORT: String(port) }
 		});
 
 		this.serverProcess.stdout?.on('data', (data) => {
@@ -79,6 +141,16 @@ export default class MIAIBrainPlugin extends Plugin {
 			console.log(`MI-AI Server cerrado con código ${code}`);
 			this.serverProcess = null;
 		});
+		this.updateViewSettings();
+	}
+
+	updateViewSettings() {
+		const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_CHAT);
+		for (const leaf of leaves) {
+			if (leaf.view instanceof ChatView) {
+				(leaf.view as any).settings = { ...this.settings, serverPort: this.serverPort };
+			}
+		}
 	}
 
 	stopServer() {
@@ -121,27 +193,12 @@ class MIAISettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		containerEl.empty();
 
-		new Setting(containerEl)
-			.setName('Ruta de Python (Venv)')
-			.setDesc('Ruta al ejecutable de python en tu entorno virtual.')
-			.addText(text => text
-				.setPlaceholder('/ruta/a/tu/venv/bin/python3')
-				.setValue(this.plugin.settings.pythonPath)
-				.onChange(async (value) => {
-					this.plugin.settings.pythonPath = value;
-					await this.plugin.saveSettings();
-				}));
-
-		new Setting(containerEl)
-			.setName('Puerto del Servidor')
-			.setDesc('Puerto en el que corre FastAPI.')
-			.addText(text => text
-				.setPlaceholder('8000')
-				.setValue(this.plugin.settings.serverPort)
-				.onChange(async (value) => {
-					this.plugin.settings.serverPort = value;
-					await this.plugin.saveSettings();
-				}));
+		const noteEl = containerEl.createEl('p', {
+			attr: {
+				style: 'margin: 0 0 16px 0; color: var(--text-muted); font-size: 0.9em; line-height: 1.45; font-style: italic;'
+			}
+		});
+		noteEl.setText('Requiere Python 3.8 o superior. Se detecta automáticamente desde PATH y el puerto se asigna automáticamente.');
         
         new Setting(containerEl)
 			.setName('Modelo de Ollama')

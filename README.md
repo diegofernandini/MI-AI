@@ -1,58 +1,58 @@
-# 🧠 MI-AI (Inteligencia de Mercado Artificial)
+# 🧠 MI-AI (Artificial Market Intelligence)
 
-## 🎯 La Propuesta de Valor: Investigador privado 
+## 🎯 Value Proposition: Your Private Researcher
 
-El MI-AI transforma la complejidad de la investigación (múltiples fuentes, múltiples disciplinas) en **Informes Ejecutivos estructurados y listos para la toma de decisiones.**
+MI-AI transforms the complexity of research across multiple sources and disciplines into **structured executive reports, ready to support decision-making.**
 
-Nuestro objetivo principal es resolver el principal cuello de botella de la consultoría moderna: **la dispersión y el tiempo dedicado a sintetizar la información.**
+Our main goal is to address one of the biggest bottlenecks in modern consulting: **fragmented information and the time spent synthesizing it.**
 
-
----
-
-## ⚙️ ARQUITECTURA Y BACKEND: AUTO-HOSTED LLMs
-
-El sistema está diseñado para ejecutarse con modelos de lenguaje localmente vía **Ollama**. Esto garantiza **privacidad total** y elimina la dependencia de APIs de terceros, lo que es fundamental para la gestión de datos sensibles.
-
-### 💻 Requisito de Ejecución
-*   **Ollama:** Debe estar instalado y corriendo en segundo plano.
-*   **Modelo Local:** Debe haber descargado un modelo compatible (ej: `llama2`, `mistral`) usando el comando `ollama pull <nombre_modelo>`.
 
 ---
 
-## 🔍 Arquitectura Multi-Agente: El Motor del Análisis
+## ⚙️ ARCHITECTURE AND BACKEND: SELF-HOSTED LLMs
 
-El sistema sigue manteniendo la orquestación de roles, pero el motor de razonamiento ahora se alimenta de modelos locales.
+The system is designed to run language models locally through **Ollama**. This provides **complete privacy** and removes reliance on third-party APIs, which is essential when handling sensitive data.
 
-### 🏛️ Tipologías de Agentes (Los Especialistas):
-*   **Agente Extractor/Detective:** (Rol: Detective). Extrae datos sin interpretación.
-*   **Agente Sintetizador/Curador:** (Rol: Editor en jefe). Crea la narrativa coherente.
-*   **Agente Analista Crítico:** (Rol: Crítico). Busca falencias lógicas.
-*   **Agente Generativo:** (Rol: Visionario). Propone nuevas hipótesis.
+### 💻 Runtime Requirements
+*   **Ollama:** Must be installed and running in the background.
+*   **Local Model:** Download a compatible model (e.g., `llama2`, `mistral`) using the command `ollama pull <model_name>`.
 
 ---
 
-## 🌐 Fuentes de Datos (El Combustible)
+## 🔍 Multi-Agent Architecture: The Analysis Engine
 
-El *backend* sigue soportando múltiples fuentes de información:
+The system orchestrates multiple roles, with its reasoning engine powered by local models.
 
-1.  **Base de Conocimiento Documental:** (RAG - PDF/Documentos)
-    *   *Mecanismo:* Vectorización y búsqueda semántica.
-2.  **Web Crawling:** (URLs proporcionadas)
-    *   *Mecanismo:* Scraping avanzado para contenido web.
+### 🏛️ Agent Types (The Specialists)
+*   **Extractor/Detective Agent:** (Role: Detective). Extracts facts without interpretation.
+*   **Synthesizer/Curator Agent:** (Role: Editor-in-Chief). Creates a coherent narrative.
+*   **Critical Analyst Agent:** (Role: Critic). Looks for logical flaws.
+*   **Generative Agent:** (Role: Visionary). Proposes new hypotheses.
 
 ---
 
-## 🔌 MCP Server (for other agents)
+## 🌐 Data Sources (The Fuel)
 
-Other agents (Cursor, Claude Desktop, etc.) can call MI-AI pipelines over the Model Context Protocol.
+The *backend* supports multiple information sources:
 
-- Entrypoint: `mcp_server.py` (stdio)
-- Setup, tools, and Cursor `mcp.json` example: see [MCP.md](MCP.md)
+1.  **Document Knowledge Base:** (RAG - PDFs/documents)
+    *   *Method:* Vectorization and semantic search.
+2.  **Web Crawling:** (User-provided URLs)
+    *   *Method:* Advanced web content scraping.
 
-## 🚀 Roadmap de Desarrollo (Rumbo al Producto Completo)
+---
 
-*   **FASE 1 (Completado):** Analista de Texto Avanzado (PDF/Documentos).
-*   **FASE 2 (Actual): Investigador Web Básico:**
-    *   *Foco:* Integrar Web Scraping y el patrón de Debate.
-    *   *Resultado:* La capacidad de comparar perspectivas basadas en fuentes en tiempo real (URLs).
-*   **FASE 3: Maestría: Laboratorio de Ideas:** (Mantener el enfoque en la orquestación total).
+## 🔌 MCP Server (for Other Agents)
+
+Other agents (Cursor, Claude Desktop, etc.) can call MI-AI pipelines through the Model Context Protocol.
+
+- Entry point: `mcp_server.py` (stdio)
+- For setup instructions, available tools, and a Cursor `mcp.json` example, see [MCP.md](MCP.md).
+
+## 🚀 Development Roadmap (Toward the Full Product)
+
+*   **PHASE 1 (Completed):** Advanced Text Analyst (PDFs/documents).
+*   **PHASE 2 (Current): Basic Web Researcher:**
+    *   *Focus:* Integrate web scraping and the debate pattern.
+    *   *Outcome:* Compare perspectives using real-time sources (URLs).
+*   **PHASE 3: Mastery — Idea Lab:** (Maintain a focus on full orchestration).

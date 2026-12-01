@@ -150,7 +150,8 @@ const ChatComponent = ({ app, settings }: { app: any, settings: any }) => {
             }
 
             const vaultPath = app.vault.adapter instanceof FileSystemAdapter ? app.vault.adapter.getBasePath() : '';
-            let endpoint = `http://127.0.0.1:${settings.serverPort}/chat`;
+            const portToUse = settings.serverPort || '8000';
+            let endpoint = `http://127.0.0.1:${portToUse}/chat`;
             let body: any = {
                 message: originalInput,
                 vault_path: vaultPath,
@@ -161,20 +162,20 @@ const ChatComponent = ({ app, settings }: { app: any, settings: any }) => {
 
             // Handle Slash Commands (override mode if necessary)
             if (originalInput.startsWith('/roadmap ')) {
-                endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/roadmap`;
+                endpoint = `http://127.0.0.1:${portToUse}/blueprint/roadmap`;
                 body.message = originalInput.replace('/roadmap ', '').replace(/[\[\]]/g, '');
             } else if (originalInput.startsWith('/synergy ')) {
-                endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/synergy`;
+                endpoint = `http://127.0.0.1:${portToUse}/blueprint/synergy`;
                 const cleanInput = originalInput.replace('/synergy ', '').replace(/[\[\]]/g, '');
                 const topics = cleanInput.split(',').map(s => s.trim());
                 body = { topics, vault_path: vaultPath };
             } else if (originalInput.startsWith('/explore ')) {
-                endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/explore`;
+                endpoint = `http://127.0.0.1:${portToUse}/blueprint/explore`;
                 const cleanInput = originalInput.replace('/explore ', '').replace(/[\[\]]/g, '');
                 const topics = cleanInput.split(',').map(s => s.trim());
                 body = { topics, vault_path: vaultPath };
             } else if (originalInput.startsWith('/ask ')) {
-                endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/ask`;
+                endpoint = `http://127.0.0.1:${portToUse}/blueprint/ask`;
                 
                 let cleanInput = originalInput.replace('/ask ', '').trim();
                 let targetPath: string | null = null;
@@ -191,7 +192,7 @@ const ChatComponent = ({ app, settings }: { app: any, settings: any }) => {
                     target_path: targetPath
                 };
             } else if (originalInput === '/organize') {
-                endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/organize`;
+                endpoint = `http://127.0.0.1:${portToUse}/blueprint/organize`;
                 body = { vault_path: vaultPath };
             }
 
