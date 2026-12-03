@@ -21735,7 +21735,9 @@ __export(main_exports, {
 module.exports = __toCommonJS(main_exports);
 var import_obsidian2 = require("obsidian");
 var child_process = __toESM(require("child_process"));
+var fs = __toESM(require("fs"));
 var net = __toESM(require("net"));
+var os = __toESM(require("os"));
 var path = __toESM(require("path"));
 
 // src/ChatView.tsx
@@ -21853,7 +21855,14 @@ var ChatComponent = ({ app, settings }) => {
         noteContent = await app.vault.read(activeFile);
       }
       const vaultPath = app.vault.adapter instanceof import_obsidian.FileSystemAdapter ? app.vault.adapter.getBasePath() : "";
-      const portToUse = settings.serverPort || "8000";
+      const portToUse = settings.serverPort;
+      if (!portToUse) {
+        setMessages((prev) => [
+          ...prev,
+          { role: "system", content: "\u26A0\uFE0F FastAPI a\xFAn no est\xE1 listo. Ve a Ajustes \u2192 MI-AI y prepara o reinicia el backend." }
+        ]);
+        return;
+      }
       let endpoint = `http://127.0.0.1:${portToUse}/chat`;
       let body = {
         message: originalInput,
@@ -21968,7 +21977,10 @@ var ChatComponent = ({ app, settings }) => {
       console.error(err);
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: "\u26A0\uFE0F Error de conexi\xF3n con el servidor MI-AI." }
+        {
+          role: "system",
+          content: `\u26A0\uFE0F No se pudo conectar con FastAPI. Revisa Ajustes \u2192 MI-AI. ${err instanceof Error ? err.message : String(err)}`
+        }
       ]);
     } finally {
       setIsLoading(false);
@@ -22595,7 +22607,12 @@ var MIAIBrainPlugin = class extends import_obsidian2.Plugin {
       this.activateView();
     });
     this.addSettingTab(new MIAISettingTab(this.app, this));
-    await this.startServer();
+    try {
+      await this.startServer();
+    } catch (error) {
+      console.error("MI-AI: No se pudo iniciar FastAPI.", error);
+      new import_obsidian2.Notice(`MI-AI: No se pudo iniciar FastAPI. ${this.errorMessage(error)}`, 1e4);
+    }
   }
   onunload() {
     this.stopServer();
@@ -22625,73 +22642,250 @@ var MIAIBrainPlugin = class extends import_obsidian2.Plugin {
       tryPort(startPort);
     });
   }
+  getPluginDirectory() {
+    const adapter = this.app.vault.adapter;
+    if (!(adapter instanceof import_obsidian2.FileSystemAdapter)) {
+      throw new Error("MI-AI requiere un vault local de Obsidian Desktop.");
+    }
+    return path.join(adapter.getBasePath(), this.app.vault.configDir, "plugins", this.manifest.id);
+  }
+  getVenvPython(pluginDir) {
+    return path.join(
+      pluginDir,
+      "venv",
+      process.platform === "win32" ? "Scripts" : "bin",
+      process.platform === "win32" ? "python.exe" : "python"
+    );
+  }
+  hasBackendEnvironment() {
+    const pluginDir = this.getPluginDirectory();
+    return fs.existsSync(this.getVenvPython(pluginDir)) && fs.existsSync(path.join(pluginDir, "server.py")) && fs.existsSync(path.join(pluginDir, "requirements.txt"));
+  }
   detectPythonExecutable() {
+    const versions = ["3.12", "3.11", "3.13", "3.10", "3.14"];
     const candidates = [];
-    const minMajor = 3;
-    const minMinor = 8;
     if (process.platform === "win32") {
-      candidates.push("python.exe", "py.exe");
+      for (const version of versions) candidates.push({ command: "py", args: [`-${version}`] });
+      candidates.push({ command: "python.exe", args: [] }, { command: "python", args: [] });
     } else {
-      candidates.push("python3", "python");
+      for (const version of versions) candidates.push({ command: `python${version}`, args: [] });
+      candidates.push({ command: "python3", args: [] }, { command: "python", args: [] });
+      for (const basePath of [
+        path.join(os.homedir(), ".local", "bin"),
+        "/opt/homebrew/bin",
+        "/usr/local/bin"
+      ]) {
+        for (const version of versions) {
+          candidates.push({ command: path.join(basePath, `python${version}`), args: [] });
+        }
+      }
     }
     for (const candidate of candidates) {
       try {
-        const versionOutput = child_process.execSync(`${candidate} --version`, { encoding: "utf-8" }).trim();
+        const versionOutput = child_process.execFileSync(
+          candidate.command,
+          [...candidate.args, "--version"],
+          { encoding: "utf-8", stdio: "pipe" }
+        ).trim();
         const match = versionOutput.match(/Python\s+(\d+)\.(\d+)\.(\d+)/i);
-        if (!match) {
-          continue;
-        }
-        const major = Number(match[1]);
-        const minor = Number(match[2]);
-        if (major > minMajor || major === minMajor && minor >= minMinor) {
-          console.log(`MI-AI: Usando Python detectado: ${candidate} (${versionOutput})`);
+        if (match && Number(match[1]) === 3 && Number(match[2]) >= 10) {
+          console.log(`MI-AI: Python detectado: ${candidate.command} (${versionOutput})`);
           return candidate;
         }
-      } catch (error) {
+      } catch (e) {
         continue;
       }
     }
-    console.warn("MI-AI: No se encontr\xF3 un Python 3.8+ v\xE1lido en PATH; usando python por defecto.");
-    return "python";
+    throw new Error("Instala Python 3.10 o superior y vuelve a preparar el backend.");
+  }
+  runCommand(command, args, cwd, label) {
+    return new Promise((resolve, reject) => {
+      var _a, _b;
+      const child = child_process.spawn(command, args, { cwd, env: process.env });
+      let output = "";
+      const capture = (chunk) => {
+        const text = chunk.toString();
+        output = (output + text).slice(-4e3);
+        console.log(`MI-AI ${label}: ${text.trimEnd()}`);
+      };
+      (_a = child.stdout) == null ? void 0 : _a.on("data", capture);
+      (_b = child.stderr) == null ? void 0 : _b.on("data", capture);
+      child.once("error", (error) => reject(new Error(`${label}: ${error.message}`)));
+      child.once("close", (code) => {
+        if (code === 0) {
+          resolve();
+        } else {
+          reject(new Error(`${label} termin\xF3 con c\xF3digo ${code}. ${output.slice(-1200)}`));
+        }
+      });
+    });
+  }
+  async waitForServerReady(port, child, getStartupError) {
+    var _a;
+    const deadline = Date.now() + 18e4;
+    let lastError = "FastAPI a\xFAn no respondi\xF3 a /health.";
+    while (Date.now() < deadline) {
+      const startupError = getStartupError();
+      if (startupError) throw new Error(`No se pudo iniciar FastAPI: ${startupError.message}`);
+      if (child.exitCode !== null || child.signalCode !== null) {
+        throw new Error(`El proceso FastAPI termin\xF3 antes de iniciar (c\xF3digo ${child.exitCode}).`);
+      }
+      try {
+        const response = await (0, import_obsidian2.requestUrl)({
+          url: `http://127.0.0.1:${port}/health`,
+          throw: false
+        });
+        if (response.status === 200 && ((_a = response.json) == null ? void 0 : _a.status) === "ok") return;
+        lastError = `FastAPI devolvi\xF3 HTTP ${response.status}.`;
+      } catch (error) {
+        lastError = this.errorMessage(error);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    throw new Error(`FastAPI no qued\xF3 listo en 3 minutos. ${lastError}`);
+  }
+  errorMessage(error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  async prepareBackend(onStatus) {
+    const pluginDir = this.getPluginDirectory();
+    const requirementsPath = path.join(pluginDir, "requirements.txt");
+    const serverScript = path.join(pluginDir, "server.py");
+    if (!fs.existsSync(requirementsPath) || !fs.existsSync(serverScript)) {
+      throw new Error("No se encontr\xF3 el backend empaquetado. Reconstruye MI-AI con npm run build.");
+    }
+    if (this.serverProcess) {
+      const runningProcess = this.serverProcess;
+      this.stopServer();
+      if (runningProcess.exitCode === null && runningProcess.signalCode === null) {
+        await new Promise((resolve) => runningProcess.once("close", () => resolve()));
+      }
+    }
+    const venvPython = this.getVenvPython(pluginDir);
+    let recreateVenv = !fs.existsSync(venvPython);
+    if (!recreateVenv) {
+      try {
+        const version = child_process.execFileSync(venvPython, ["--version"], { encoding: "utf-8" });
+        const match = version.match(/Python\s+(\d+)\.(\d+)/i);
+        recreateVenv = !match || Number(match[1]) !== 3 || Number(match[2]) < 10;
+      } catch (e) {
+        recreateVenv = true;
+      }
+    }
+    if (recreateVenv) {
+      const python = this.detectPythonExecutable();
+      onStatus("Creando un entorno Python 3.10+ aislado...");
+      await this.runCommand(
+        python.command,
+        [...python.args, "-m", "venv", ...fs.existsSync(path.join(pluginDir, "venv")) ? ["--clear"] : [], "venv"],
+        pluginDir,
+        "venv"
+      );
+    }
+    const pythonVersion = child_process.execFileSync(venvPython, ["--version"], { encoding: "utf-8" }).trim();
+    const versionMatch = pythonVersion.match(/Python\s+(\d+)\.(\d+)/i);
+    if (!versionMatch || Number(versionMatch[1]) !== 3 || Number(versionMatch[2]) < 10) {
+      throw new Error(`${pythonVersion} no es compatible. Elimina el venv del plugin y vuelve a prepararlo con Python 3.10+.`);
+    }
+    onStatus("Actualizando pip...");
+    await this.runCommand(venvPython, ["-m", "pip", "install", "--upgrade", "pip"], pluginDir, "pip");
+    onStatus("Instalando dependencias Python; la primera vez puede tardar varios minutos...");
+    await this.runCommand(
+      venvPython,
+      ["-m", "pip", "install", "-r", requirementsPath],
+      pluginDir,
+      "dependencias"
+    );
+    onStatus("Verificando dependencias...");
+    await this.runCommand(venvPython, ["-m", "pip", "check"], pluginDir, "pip check");
+    await this.startServer();
   }
   async startServer() {
     var _a, _b;
     if (this.serverProcess) return;
-    console.log("MI-AI: Iniciando servidor...");
-    const pluginDir = path.dirname(this.app.vault.configDir);
+    const pluginDir = this.getPluginDirectory();
     const serverScript = path.join(pluginDir, "server.py");
-    const pythonExecutable = this.detectPythonExecutable();
-    let port = await this.findAvailablePort(8e3, 8100);
-    this.serverPort = port;
-    this.serverProcess = child_process.spawn(pythonExecutable, [serverScript], {
+    if (!fs.existsSync(serverScript)) {
+      throw new Error("No se encontr\xF3 server.py en la carpeta del plugin.");
+    }
+    const pythonExecutable = this.getVenvPython(pluginDir);
+    if (!fs.existsSync(pythonExecutable)) {
+      this.serverPort = null;
+      this.updateViewSettings();
+      new import_obsidian2.Notice("MI-AI: Abre Ajustes \u2192 MI-AI y pulsa \u201CPreparar backend\u201D.", 1e4);
+      return;
+    }
+    const versionOutput = child_process.execFileSync(pythonExecutable, ["--version"], { encoding: "utf-8" });
+    const versionMatch = versionOutput.match(/Python\s+(\d+)\.(\d+)/i);
+    if (!versionMatch || Number(versionMatch[1]) !== 3 || Number(versionMatch[2]) < 10) {
+      throw new Error(`${versionOutput.trim()} no es compatible. Pulsa \u201CPreparar backend\u201D para instalar Python 3.10+.`);
+    }
+    const port = await this.findAvailablePort(8e3, 8100);
+    const child = child_process.spawn(pythonExecutable, [serverScript], {
       cwd: pluginDir,
-      env: { ...process.env, MIAI_PORT: String(port) }
+      env: {
+        ...process.env,
+        MIAI_PORT: String(port),
+        MIAI_MODEL: this.settings.modelName
+      }
     });
-    (_a = this.serverProcess.stdout) == null ? void 0 : _a.on("data", (data) => {
+    this.serverProcess = child;
+    (_a = child.stdout) == null ? void 0 : _a.on("data", (data) => {
       console.log(`MI-AI Server: ${data}`);
     });
-    (_b = this.serverProcess.stderr) == null ? void 0 : _b.on("data", (data) => {
+    (_b = child.stderr) == null ? void 0 : _b.on("data", (data) => {
       console.error(`MI-AI Server Error: ${data}`);
     });
-    this.serverProcess.on("close", (code) => {
+    child.on("close", (code) => {
       console.log(`MI-AI Server cerrado con c\xF3digo ${code}`);
-      this.serverProcess = null;
+      if (this.serverProcess === child) {
+        this.serverProcess = null;
+        this.serverPort = null;
+        this.updateViewSettings();
+      }
     });
+    let startupError = null;
+    child.on("error", (error) => {
+      startupError = error;
+      console.error("MI-AI: Error al iniciar FastAPI.", error);
+    });
+    try {
+      await this.waitForServerReady(port, child, () => startupError);
+    } catch (error) {
+      child.kill();
+      if (this.serverProcess === child) this.serverProcess = null;
+      this.serverPort = null;
+      this.updateViewSettings();
+      throw error;
+    }
+    this.serverPort = port;
     this.updateViewSettings();
+    new import_obsidian2.Notice("MI-AI: FastAPI est\xE1 listo.", 4e3);
   }
   updateViewSettings() {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_CHAT);
     for (const leaf of leaves) {
       if (leaf.view instanceof ChatView) {
-        leaf.view.settings = { ...this.settings, serverPort: this.serverPort };
+        Object.assign(leaf.view.settings, { ...this.settings, serverPort: this.serverPort });
       }
     }
   }
   stopServer() {
+    const child = this.serverProcess;
+    this.serverProcess = null;
+    this.serverPort = null;
+    this.updateViewSettings();
+    child == null ? void 0 : child.kill();
+  }
+  async restartServer() {
+    const child = this.serverProcess;
     if (this.serverProcess) {
-      this.serverProcess.kill();
-      this.serverProcess = null;
+      this.stopServer();
+      if (child && child.exitCode === null && child.signalCode === null) {
+        await new Promise((resolve) => child.once("close", () => resolve()));
+      }
     }
+    await this.startServer();
   }
   async activateView() {
     const { workspace } = this.app;
@@ -22723,15 +22917,48 @@ var MIAISettingTab = class extends import_obsidian2.PluginSettingTab {
         style: "margin: 0 0 16px 0; color: var(--text-muted); font-size: 0.9em; line-height: 1.45; font-style: italic;"
       }
     });
-    noteEl.setText("Requiere Python 3.8 o superior. Se detecta autom\xE1ticamente desde PATH y el puerto se asigna autom\xE1ticamente.");
-    new import_obsidian2.Setting(containerEl).setName("Modelo de Ollama").setDesc("Nombre del modelo descargado en Ollama.").addText((text) => text.setPlaceholder("llama3.1").setValue(this.plugin.settings.modelName).onChange(async (value) => {
-      this.plugin.settings.modelName = value;
-      await this.plugin.saveSettings();
+    noteEl.setText("Requiere Python 3.10+, Ollama y un modelo local. Prepara el backend una vez desde aqu\xED; se instala en un entorno aislado.");
+    const backendSetting = new import_obsidian2.Setting(containerEl).setName("Backend de MI-AI").setDesc(this.plugin.hasBackendEnvironment() ? "El entorno Python del plugin est\xE1 disponible. Puedes reparar o actualizar sus dependencias." : "Prepara el entorno Python e instala las dependencias necesarias para FastAPI.");
+    backendSetting.addButton((button) => button.setButtonText(this.plugin.hasBackendEnvironment() ? "Reparar / actualizar" : "Preparar backend").onClick(async () => {
+      button.setDisabled(true);
+      button.setButtonText("Preparando...");
+      new import_obsidian2.Notice("MI-AI: La preparaci\xF3n puede tardar varios minutos la primera vez.", 8e3);
+      try {
+        await this.plugin.prepareBackend((status) => backendSetting.setDesc(status));
+        backendSetting.setDesc("Backend listo y conectado a FastAPI.");
+      } catch (error) {
+        const message = this.plugin.errorMessage(error);
+        console.error("MI-AI: No se pudo preparar el backend.", error);
+        backendSetting.setDesc(`No se pudo preparar el backend: ${message}`);
+        new import_obsidian2.Notice(`MI-AI: Error preparando el backend. ${message}`, 12e3);
+      } finally {
+        button.setDisabled(false);
+        button.setButtonText(this.plugin.hasBackendEnvironment() ? "Reparar / actualizar" : "Preparar backend");
+      }
     }));
-    new import_obsidian2.Setting(containerEl).setName("Reiniciar Servidor").setDesc("Detiene e inicia el servidor de nuevo para aplicar cambios.").addButton((btn) => btn.setButtonText("Reiniciar Now").onClick(() => {
-      this.plugin.stopServer();
-      this.plugin.startServer();
-    }));
+    const modelSetting = new import_obsidian2.Setting(containerEl).setName("Modelo de Ollama").setDesc("Selecciona un modelo descargado en Ollama.");
+    let modelDropdown;
+    modelSetting.addDropdown((dropdown) => {
+      modelDropdown = dropdown;
+      dropdown.addOption("", "Cargando modelos...");
+      dropdown.setDisabled(true);
+      dropdown.onChange(async (value) => {
+        if (!value) return;
+        this.plugin.settings.modelName = value;
+        await this.plugin.saveSettings();
+      });
+    });
+    modelSetting.addButton((button) => button.setButtonText("Actualizar").setTooltip("Volver a consultar los modelos locales de Ollama").onClick(() => this.loadOllamaModels(modelDropdown, modelSetting)).buttonEl.addClass("miai-settings-button"));
+    void this.loadOllamaModels(modelDropdown, modelSetting);
+    new import_obsidian2.Setting(containerEl).setName("Reiniciar Servidor").setDesc("Detiene e inicia el servidor de nuevo para aplicar cambios.").addButton((btn) => btn.setButtonText("Reiniciar Now").onClick(async () => {
+      try {
+        await this.plugin.restartServer();
+      } catch (error) {
+        const message = this.plugin.errorMessage(error);
+        console.error("MI-AI: No se pudo reiniciar FastAPI.", error);
+        new import_obsidian2.Notice(`MI-AI: No se pudo reiniciar FastAPI. ${message}`, 1e4);
+      }
+    }).buttonEl.addClass("miai-settings-button"));
     containerEl.createEl("h3", { text: "Configuraci\xF3n de SharePoint" });
     new import_obsidian2.Setting(containerEl).setName("SharePoint Site URL").addText((text) => text.setValue(this.plugin.settings.sharepointSite).onChange(async (val) => {
       this.plugin.settings.sharepointSite = val;
@@ -22749,6 +22976,48 @@ var MIAISettingTab = class extends import_obsidian2.PluginSettingTab {
       this.plugin.settings.sharepointFolder = val;
       await this.plugin.saveSettings();
     }));
+  }
+  async loadOllamaModels(dropdown, setting) {
+    var _a;
+    dropdown.selectEl.empty();
+    dropdown.addOption("", "Cargando modelos...");
+    dropdown.setDisabled(true);
+    setting.setDesc("Detectando modelos locales de Ollama...");
+    try {
+      const response = await (0, import_obsidian2.requestUrl)("http://127.0.0.1:11434/api/tags");
+      const models = (_a = response.json) == null ? void 0 : _a.models;
+      if (!Array.isArray(models)) {
+        throw new Error("La respuesta de Ollama no contiene una lista de modelos.");
+      }
+      dropdown.selectEl.empty();
+      const modelNames = models.map((model) => model.name).filter((name) => typeof name === "string" && name.length > 0);
+      for (const name of modelNames) {
+        dropdown.addOption(name, name);
+      }
+      const selectedModel = this.plugin.settings.modelName;
+      if (selectedModel && !modelNames.includes(selectedModel)) {
+        dropdown.addOption(selectedModel, `${selectedModel} (no detectado localmente)`);
+      }
+      if (modelNames.length === 0) {
+        dropdown.addOption("", "No hay modelos locales");
+        setting.setDesc("Ollama est\xE1 disponible, pero no se encontraron modelos descargados.");
+      } else {
+        setting.setDesc("Elige un modelo descargado en Ollama. Reinicia el servidor para aplicar el cambio.");
+      }
+      if (selectedModel) dropdown.setValue(selectedModel);
+      dropdown.setDisabled(modelNames.length === 0);
+    } catch (error) {
+      dropdown.selectEl.empty();
+      if (this.plugin.settings.modelName) {
+        dropdown.addOption(this.plugin.settings.modelName, `${this.plugin.settings.modelName} (sin verificar)`);
+        dropdown.setValue(this.plugin.settings.modelName);
+      } else {
+        dropdown.addOption("", "Ollama no disponible");
+      }
+      dropdown.setDisabled(true);
+      setting.setDesc("No se pudo consultar Ollama en 127.0.0.1:11434. In\xEDcialo y pulsa Actualizar.");
+      console.error("MI-AI: No se pudieron detectar los modelos locales de Ollama.", error);
+    }
   }
 };
 /*! Bundled license information:

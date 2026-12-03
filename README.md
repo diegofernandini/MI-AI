@@ -49,6 +49,25 @@ Other agents (Cursor, Claude Desktop, etc.) can call MI-AI pipelines through the
 - Entry point: `mcp_server.py` (stdio)
 - For setup instructions, available tools, and a Cursor `mcp.json` example, see [MCP.md](MCP.md).
 
+## 🧩 Installing the Obsidian Plugin from Source
+
+The plugin build creates a self-contained runtime package at `plugin/dist/mi-ai-brain`, including the FastAPI server and its Python modules.
+
+1. Install Node.js, Python 3.10 or newer, and [Ollama](https://ollama.com/).
+2. From the repository, build the plugin:
+
+   ```sh
+   cd plugin
+   npm ci
+   npm run build
+   ```
+
+3. Copy `plugin/dist/mi-ai-brain` into your vault's `.obsidian/plugins/` directory.
+4. Enable **MI-AI Second Brain** in Obsidian, then open its settings and click **Preparar backend**. This creates a plugin-local virtual environment and installs `requirements.txt`; the first installation may take several minutes.
+5. Start Ollama and download a model, for example with `ollama pull llama3.1`. Select it in the plugin settings.
+
+The plugin only starts FastAPI after the backend environment is prepared, and checks `/health` before enabling requests.
+
 ## 🚀 Development Roadmap (Toward the Full Product)
 
 *   **PHASE 1 (Completed):** Advanced Text Analyst (PDFs/documents).

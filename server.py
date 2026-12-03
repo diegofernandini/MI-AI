@@ -43,7 +43,7 @@ app.add_middleware(
 
 # Inicialización de componentes
 # Se usa llama3.2:1b por defecto como en el PoC
-MODEL_NAME = "llama3.2:1b"
+MODEL_NAME = os.environ.get("MIAI_MODEL", "llama3.1")
 ingestor = DataIngestor()
 agent_manager = AgentManager(model_name=MODEL_NAME)
 a2a_router = A2AMessageRouter()
@@ -149,6 +149,9 @@ class ChatRequest(BaseModel):
     active_note_content: Optional[str] = None
     agent_role: Optional[str] = "Detective / Agente Extractor"
     mode: Optional[str] = "local" # local, web, hybrid, blueprint
+
+class VaultRequest(BaseModel):
+    vault_path: Optional[str] = None
 
 @app.get("/health")
 async def health():
@@ -491,6 +494,11 @@ async def blueprint_synergy(request: Request):
     data = await request.json()
     topics = data.get("topics", [])
     vault_path = data.get("vault_path")
+    if not isinstance(topics, list) or any(not isinstance(topic, str) for topic in topics):
+        raise HTTPException(status_code=400, detail="topics debe ser una lista de textos.")
+    topics = [topic.strip() for topic in topics if topic.strip()]
+    if len(topics) < 2:
+        raise HTTPException(status_code=400, detail="Se requieren al menos dos temas para una sinergia.")
 
     async def event_generator():
         queue = asyncio.Queue()
@@ -709,7 +717,7 @@ async def blueprint_ask(request: Request):
     return EventSourceResponse(event_generator())
 
 @app.post("/blueprint/organize")
-async def blueprint_organize(request: ChatRequest, fastapi_request: Request):
+async def blueprint_organize(request: VaultRequest, fastapi_request: Request):
     async def event_generator():
         queue = asyncio.Queue()
         loop = asyncio.get_running_loop()
@@ -763,4 +771,4 @@ async def blueprint_organize(request: ChatRequest, fastapi_request: Request):
 if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get('MIAI_PORT', '8000'))
-    uvicorn.run(app, host='0.0.0.0', port=port)
+    uvicorn.run(app, host='127.0.0.1', port=port)

@@ -1,6 +1,37 @@
 import esbuild from "esbuild";
 import process from "process";
 import builtins from "builtin-modules";
+import { copyFile, mkdir, readdir } from "node:fs/promises";
+import path from "node:path";
+
+const packageDir = path.resolve("dist", "mi-ai-brain");
+
+async function copyPythonSources(sourceDir, targetDir) {
+	await mkdir(targetDir, { recursive: true });
+
+	for (const entry of await readdir(sourceDir, { withFileTypes: true })) {
+		if (entry.name === "__pycache__") continue;
+
+		const sourcePath = path.join(sourceDir, entry.name);
+		const targetPath = path.join(targetDir, entry.name);
+		if (entry.isDirectory()) {
+			await copyPythonSources(sourcePath, targetPath);
+		} else if (entry.isFile() && entry.name.endsWith(".py")) {
+			await copyFile(sourcePath, targetPath);
+		}
+	}
+}
+
+async function packagePlugin() {
+	await mkdir(packageDir, { recursive: true });
+	for (const file of ["main.js", "manifest.json", "styles.css", "server.py", "requirements.txt"]) {
+		const sourcePath = file === "server.py" || file === "requirements.txt"
+			? path.resolve("..", file)
+			: path.resolve(file);
+		await copyFile(sourcePath, path.join(packageDir, file));
+	}
+	await copyPythonSources(path.resolve("..", "src"), path.join(packageDir, "src"));
+}
 
 const banner =
 `/*
@@ -38,6 +69,14 @@ const context = await esbuild.context({
 	sourcemap: prod ? false : "inline",
 	treeShaking: true,
 	outfile: "main.js",
+	plugins: [{
+		name: "package-plugin-runtime",
+		setup(build) {
+			build.onEnd(async (result) => {
+				if (result.errors.length === 0) await packagePlugin();
+			});
+		},
+	}],
 });
 
 if (prod) {

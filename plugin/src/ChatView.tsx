@@ -150,7 +150,14 @@ const ChatComponent = ({ app, settings }: { app: any, settings: any }) => {
             }
 
             const vaultPath = app.vault.adapter instanceof FileSystemAdapter ? app.vault.adapter.getBasePath() : '';
-            const portToUse = settings.serverPort || '8000';
+            const portToUse = settings.serverPort;
+            if (!portToUse) {
+                setMessages(prev => [
+                    ...prev,
+                    { role: 'system', content: '⚠️ FastAPI aún no está listo. Ve a Ajustes → MI-AI y prepara o reinicia el backend.' }
+                ]);
+                return;
+            }
             let endpoint = `http://127.0.0.1:${portToUse}/chat`;
             let body: any = {
                 message: originalInput,
@@ -282,7 +289,10 @@ const ChatComponent = ({ app, settings }: { app: any, settings: any }) => {
             console.error(err);
             setMessages(prev => [
                 ...prev, 
-                { role: 'assistant', content: '⚠️ Error de conexión con el servidor MI-AI.' }
+                {
+                    role: 'system',
+                    content: `⚠️ No se pudo conectar con FastAPI. Revisa Ajustes → MI-AI. ${err instanceof Error ? err.message : String(err)}`
+                }
             ]);
         } finally {
             setIsLoading(false);
