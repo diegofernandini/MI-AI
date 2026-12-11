@@ -21845,6 +21845,8 @@ var ChatComponent = ({ app, settings }) => {
     const assistantMsg = {
       role: "assistant",
       content: "",
+      streamingChunks: 0,
+      streamingCharacters: 0,
       agent: originalInput.startsWith("/organize") ? "\u{1F3D7}\uFE0F Arquitecto de B\xF3veda" : originalInput.startsWith("/roadmap ") ? "\u{1F5FA}\uFE0F Roadmap Blueprint" : originalInput.startsWith("/synergy ") ? "\u{1F52E} Sinergia Blueprint" : originalInput.startsWith("/explore ") ? "\u{1F4DA} Exploraci\xF3n literaria" : originalInput.startsWith("/ask ") ? "\u{1F9E0} Deep Ask" : currentAgent
     };
     setMessages((prev) => [...prev, assistantMsg]);
@@ -21959,11 +21961,17 @@ var ChatComponent = ({ app, settings }) => {
                   });
                 } else if (!eventString.startsWith("TRANSCRIPT: ")) {
                   setMessages((prev) => {
+                    var _a2, _b;
                     const newMsgs = [...prev];
                     if (newMsgs.length > 0) {
                       const lastMsg = newMsgs[newMsgs.length - 1];
                       const newContent = lastMsg.content + eventString;
-                      newMsgs[newMsgs.length - 1] = { ...lastMsg, content: newContent };
+                      newMsgs[newMsgs.length - 1] = {
+                        ...lastMsg,
+                        content: newContent,
+                        streamingChunks: ((_a2 = lastMsg.streamingChunks) != null ? _a2 : 0) + 1,
+                        streamingCharacters: ((_b = lastMsg.streamingCharacters) != null ? _b : 0) + eventString.length
+                      };
                     }
                     return newMsgs;
                   });
@@ -22459,51 +22467,60 @@ var ChatComponent = ({ app, settings }) => {
                 ] })
               ] })
             ] }),
-            messages.map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: {
-              width: "100%",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: m.role === "user" ? "flex-end" : "stretch"
-            }, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: {
-                fontWeight: "600",
-                fontSize: "11px",
-                color: "var(--text-muted)",
-                marginBottom: "4px",
-                textTransform: "uppercase",
-                padding: "0 4px",
-                textAlign: m.role === "user" ? "right" : "left"
-              }, children: m.role === "user" ? "T\xFA" : m.agent || "Asistente" }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: {
-                padding: "12px 16px",
-                borderRadius: "8px",
-                background: m.role === "user" ? "var(--interactive-accent)" : "var(--background-secondary)",
-                color: m.role === "user" ? "white" : "var(--text-normal)",
-                maxWidth: m.role === "user" ? "80%" : "100%",
-                minWidth: "50px",
-                border: m.role === "user" ? "none" : "1px solid var(--background-modifier-border)",
-                boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
-                display: "block",
-                boxSizing: "border-box"
-              }, children: m.role === "user" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { whiteSpace: "pre-wrap", textAlign: "left", fontSize: "14px", lineHeight: "1.5" }, children: m.content }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MarkdownContent, { content: m.content, app }) }),
-              m.role === "assistant" && m.content.length > 50 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { marginTop: "6px", textAlign: "left" }, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-                "button",
-                {
-                  onClick: () => handleSaveToNote(m.content),
-                  className: "mod-subtle",
-                  style: {
-                    fontSize: "10px",
-                    padding: "4px 8px",
-                    borderRadius: "4px",
-                    background: "transparent",
-                    color: "var(--text-muted)",
-                    cursor: "pointer",
-                    border: "1px solid var(--background-modifier-border)"
-                  },
-                  children: "\u{1F4BE} Guardar nota"
-                }
-              ) })
-            ] }, i)),
+            messages.map((m, i) => {
+              var _a;
+              return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: {
+                width: "100%",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: m.role === "user" ? "flex-end" : "stretch"
+              }, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: {
+                  fontWeight: "600",
+                  fontSize: "11px",
+                  color: "var(--text-muted)",
+                  marginBottom: "4px",
+                  textTransform: "uppercase",
+                  padding: "0 4px",
+                  textAlign: m.role === "user" ? "right" : "left"
+                }, children: m.role === "user" ? "T\xFA" : m.agent || "Asistente" }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: {
+                  padding: "12px 16px",
+                  borderRadius: "8px",
+                  background: m.role === "user" ? "var(--interactive-accent)" : "var(--background-secondary)",
+                  color: m.role === "user" ? "white" : "var(--text-normal)",
+                  maxWidth: m.role === "user" ? "80%" : "100%",
+                  minWidth: "50px",
+                  border: m.role === "user" ? "none" : "1px solid var(--background-modifier-border)",
+                  boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+                  display: "block",
+                  boxSizing: "border-box"
+                }, children: m.role === "user" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { whiteSpace: "pre-wrap", textAlign: "left", fontSize: "14px", lineHeight: "1.5" }, children: m.content }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MarkdownContent, { content: m.content, app }) }),
+                m.role === "assistant" && m.streamingChunks !== void 0 && m.streamingChunks > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { marginTop: "5px", padding: "0 4px", fontSize: "10px", color: "var(--text-muted)" }, children: [
+                  m.streamingChunks,
+                  " fragmentos de streaming \xB7 ",
+                  (_a = m.streamingCharacters) != null ? _a : 0,
+                  " caracteres"
+                ] }),
+                m.role === "assistant" && m.content.length > 50 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { marginTop: "6px", textAlign: "left" }, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                  "button",
+                  {
+                    onClick: () => handleSaveToNote(m.content),
+                    className: "mod-subtle",
+                    style: {
+                      fontSize: "10px",
+                      padding: "4px 8px",
+                      borderRadius: "4px",
+                      background: "transparent",
+                      color: "var(--text-muted)",
+                      cursor: "pointer",
+                      border: "1px solid var(--background-modifier-border)"
+                    },
+                    children: "\u{1F4BE} Guardar nota"
+                  }
+                ) })
+              ] }, i);
+            }),
             isLoading && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", gap: "15px", alignItems: "center", color: "var(--text-muted)", fontSize: "0.8em", padding: "5px" }, children: [
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dot-flashing" }),
               /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "MI-AI analizando..." })

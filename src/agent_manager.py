@@ -125,18 +125,26 @@ class AgentManager:
 
         role = "Investigador / Curador de Contenido"
         system_prompt = """Eres un experto en análisis de información. 
-        Tu tarea es evaluar resultados de búsqueda y seleccionar todos aquellos que tengan relación con el tema.
-        NO seas demasiado estricto: si una fuente aporta un ángulo diferente o contexto útil, selecciónala. 
-        Prioriza tener una bibliografía extensa y variada (hasta 10 fuentes).
+        Evalúa únicamente los resultados proporcionados y selecciona solo los que sean claramente relevantes al tema.
+        No inventes fuentes ni incluyas resultados irrelevantes por variedad o cantidad.
+        Usa los títulos, resúmenes y URLs proporcionados para tomar la decisión.
         Responde SIEMPRE en el formato solicitado para que el sistema pueda procesarlo."""
         
         # Preparar la lista para el LLM
-        formatted_list = ""
-        for i, res in enumerate(search_results):
-            formatted_list += f"\n[{i}] TÍTULO: {res['title']}\nRESUMEN: {res['summary']}\n"
+        formatted_list = "\n".join(
+            f"[{i}] TÍTULO: {res.get('title', '')}\n"
+            f"RESUMEN: {res.get('summary', '')}\n"
+            f"URL: {res.get('url', '')}"
+            for i, res in enumerate(search_results)
+        )
 
         import re
-        task = f"Evalúa estos resultados para el tema: '{task_context}'. Responde indicando los índices elegidos en este formato EXACTO: [[índice1, índice2]]. Si NINGUNO tiene sentido absoluto, responde [[NONE]]."
+        task = (
+            f"Evalúa los siguientes resultados para el tema: '{task_context}'.\n"
+            f"{formatted_list}\n\n"
+            "Responde indicando únicamente los índices de resultados claramente relevantes "
+            "en este formato EXACTO: [[índice1, índice2]]. Si ninguno es relevante, responde [[NONE]]."
+        )
         
         selection_response = self._run_agent_task(role, system_prompt, "", task)
         print(f"\n✅ Análisis del Investigador: {selection_response}")
@@ -156,10 +164,9 @@ class AgentManager:
                     except:
                         continue
         
-        # Fallback de seguridad: Si no se detectaron índices o el AI fue demasiado estricto
-        if not selected_indices and search_results:
-            print("⚠️ Aplicando fallback automático (Top 5 fuentes)...")
-            return search_results[:5]
+        if not selected_indices:
+            print("⚠️ El curador no seleccionó ninguna fuente válida.")
+            return []
             
         return [search_results[i] for i in selected_indices[:10]]
 

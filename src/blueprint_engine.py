@@ -355,6 +355,15 @@ class BlueprintEngine:
 
         self._log("🧭 Curación global de fuentes (LLM)...")
         selected = self.agent_manager.select_best_sources(for_llm, combined_label)
+        if not selected:
+            msg = "El curador no encontró fuentes académicas claramente relacionadas con estos conceptos."
+            self._log(f"⚠️ {msg}")
+            log.append(f"Paso 2: {msg}")
+            return {
+                "report": f"# Exploración literaria: {combined_label}\n\n{msg}",
+                "transcript": "\n".join(log),
+            }
+
         selected_urls = {s["url"] for s in selected}
         log.append(f"Paso 2: Tras curación, {len(selected)} fuentes priorizadas.")
 

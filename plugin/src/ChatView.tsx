@@ -8,6 +8,8 @@ interface Message {
     role: 'user' | 'assistant' | 'system';
     content: string;
     agent?: string;
+    streamingChunks?: number;
+    streamingCharacters?: number;
 }
 
 interface ChatSession {
@@ -132,7 +134,9 @@ const ChatComponent = ({ app, settings }: { app: any, settings: any }) => {
 
         const assistantMsg: Message = { 
             role: 'assistant', 
-            content: '', 
+            content: '',
+            streamingChunks: 0,
+            streamingCharacters: 0,
             agent: originalInput.startsWith('/organize') ? '🏗️ Arquitecto de Bóveda' 
                  : originalInput.startsWith('/roadmap ') ? '🗺️ Roadmap Blueprint' 
                  : originalInput.startsWith('/synergy ') ? '🔮 Sinergia Blueprint' 
@@ -269,13 +273,18 @@ const ChatComponent = ({ app, settings }: { app: any, settings: any }) => {
                                         return newMsgs;
                                     });
                                 } else if (!eventString.startsWith('TRANSCRIPT: ')) {
-                                    // ES UN TOKEN DE STREAMING: Unir sin saltos de línea (A menos que el token sea un \n)
+                                    // Count model text events; these are stream chunks, not tokenizer tokens.
                                     setMessages(prev => {
                                         const newMsgs = [...prev];
                                         if (newMsgs.length > 0) {
                                             const lastMsg = newMsgs[newMsgs.length - 1];
                                             const newContent = lastMsg.content + eventString;
-                                            newMsgs[newMsgs.length - 1] = { ...lastMsg, content: newContent };
+                                            newMsgs[newMsgs.length - 1] = {
+                                                ...lastMsg,
+                                                content: newContent,
+                                                streamingChunks: (lastMsg.streamingChunks ?? 0) + 1,
+                                                streamingCharacters: (lastMsg.streamingCharacters ?? 0) + eventString.length
+                                            };
                                         }
                                         return newMsgs;
                                     });
@@ -818,6 +827,11 @@ const ChatComponent = ({ app, settings }: { app: any, settings: any }) => {
                                 <MarkdownContent content={m.content} app={app} />
                             )}
                         </div>
+                        {m.role === 'assistant' && m.streamingChunks !== undefined && m.streamingChunks > 0 && (
+                            <div style={{ marginTop: '5px', padding: '0 4px', fontSize: '10px', color: 'var(--text-muted)' }}>
+                                {m.streamingChunks} fragmentos de streaming · {m.streamingCharacters ?? 0} caracteres
+                            </div>
+                        )}
                         {m.role === 'assistant' && m.content.length > 50 && (
                             <div style={{ marginTop: '6px', textAlign: 'left' }}>
                                 <button 

@@ -4,7 +4,9 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_community.vectorstores import FAISS
 import os
+import re
 import tempfile
+from urllib.parse import urlparse
 from bs4 import BeautifulSoup
 import requests
 import arxiv
@@ -14,6 +16,30 @@ class DataIngestor:
     """
     Maneja la ingesta de documentos (PDF) y la indexación de fuentes web (URLs).
     """
+    ACADEMIC_DOMAINS = (
+        "acm.org",
+        "arxiv.org",
+        "biorxiv.org",
+        "cell.com",
+        "core.ac.uk",
+        "frontiersin.org",
+        "ieee.org",
+        "jstor.org",
+        "medrxiv.org",
+        "nature.com",
+        "plos.org",
+        "pubmed.ncbi.nlm.nih.gov",
+        "pmc.ncbi.nlm.nih.gov",
+        "scholar.google.com",
+        "sciencedirect.com",
+        "science.org",
+        "sciencemag.org",
+        "semanticscholar.org",
+        "springer.com",
+        "tandfonline.com",
+        "wiley.com",
+    )
+
     def __init__(self, embedding_model_name: str = "all-MiniLM-L6-v2"):
         # Usamos un embedding local robusto
         print(f"Inicializando embeddings con modelo: {embedding_model_name}...")
@@ -153,10 +179,16 @@ class DataIngestor:
 
     def search_academic(self, query: str, max_results: int = 8) -> List[dict]:
         """
-        Busca en la web filtrando por dominios confiables.
+        Busca en sitios académicos y editoriales, descartando resultados fuera de esos dominios.
         """
-        # Filtros un poco más flexibles pero orientados a calidad
-        academic_query = f"{query} (site:edu OR site:org OR site:nature.com OR site:ieee.org OR site:scholar.google.com)"
+        academic_query = (
+            f"{query} scholarly research paper "
+            "(site:edu OR site:ac.uk OR site:acm.org OR site:arxiv.org OR "
+            "site:frontiersin.org OR site:ieee.org OR site:nature.com OR "
+            "site:plos.org OR site:pubmed.ncbi.nlm.nih.gov OR "
+            "site:sciencedirect.com OR site:science.org OR site:springer.com OR "
+            "site:tandfonline.com OR site:wiley.com)"
+        )
         print(f"🔎 Buscando fuentes de alta calidad: {query}...")
         
         results = []
@@ -164,11 +196,25 @@ class DataIngestor:
             with DDGS() as ddgs:
                 ddgs_results = list(ddgs.text(academic_query, max_results=max_results))
                 for r in ddgs_results:
+                    url = r.get("href", "")
+                    hostname = (urlparse(url).hostname or "").lower().rstrip(".")
+                    is_academic_domain = (
+                        hostname.endswith(".edu")
+                        or hostname.endswith(".ac.uk")
+                        or re.search(r"(?:^|\.)ac\.[a-z]{2,}$", hostname) is not None
+                        or re.search(r"(?:^|\.)edu\.[a-z]{2,}$", hostname) is not None
+                        or any(
+                            hostname == domain or hostname.endswith(f".{domain}")
+                            for domain in self.ACADEMIC_DOMAINS
+                        )
+                    )
+                    if not is_academic_domain:
+                        continue
                     results.append({
-                        "title": r['title'],
-                        "summary": r['body'],
-                        "url": r['href'],
-                        "source": "Web Académica/Org"
+                        "title": r.get("title", ""),
+                        "summary": r.get("body", ""),
+                        "url": url,
+                        "source": "Web Académica"
                     })
         except Exception as e:
             print(f"⚠️ Error en búsqueda académica DuckDuckGo: {e}")
